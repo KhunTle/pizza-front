@@ -1,6 +1,7 @@
 import type {
   AdminOrdersResponse,
   CrustType,
+  CustomerAuthResponse,
   DeliveryType,
   MenuCategory,
   Order,
@@ -19,7 +20,20 @@ export function resolveImageUrl(imageUrl: string | null | undefined): string | n
   if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
     return imageUrl;
   }
+  if (imageUrl.startsWith('/pizzas/')) {
+    return imageUrl;
+  }
   return `${ASSET_ORIGIN}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
 }
 
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
@@ -51,11 +65,37 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // ignore json parse error
     }
-    throw new Error(message);
+    throw new ApiError(message, res.status);
   }
 
   return res.json() as Promise<T>;
 }
+
+// Customer Auth APIs
+export const fetchCustomerMe = () =>
+  apiRequest<CustomerAuthResponse>('/auth/me');
+
+export const customerLogin = (payload: { email: string; password: string }) =>
+  apiRequest<CustomerAuthResponse>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const customerRegister = (payload: {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+}) =>
+  apiRequest<CustomerAuthResponse>('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const customerLogout = () =>
+  apiRequest<CustomerAuthResponse>('/auth/logout', {
+    method: 'POST',
+  });
 
 // Customer APIs
 export const fetchPizzas = () => apiRequest<Pizza[]>('/pizzas');
@@ -84,12 +124,18 @@ export const createOrder = (payload: {
 
 // Admin Auth APIs
 export const checkAdminMe = () =>
-  apiRequest<{ authenticated: boolean }>('/admin/me');
+  apiRequest<{
+    authenticated: boolean;
+    admin?: { id: string; username: string | null; name: string } | null;
+  }>('/admin/me');
 
-export const adminLogin = (pin: string) =>
-  apiRequest<{ authenticated: boolean }>('/admin/login', {
+export const adminLogin = (username: string, password: string) =>
+  apiRequest<{
+    authenticated: boolean;
+    admin?: { id: string; username: string | null; name: string } | null;
+  }>('/admin/login', {
     method: 'POST',
-    body: JSON.stringify({ pin }),
+    body: JSON.stringify({ username, password }),
   });
 
 export const adminLogout = () =>

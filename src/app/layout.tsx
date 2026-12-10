@@ -9,8 +9,12 @@ const prompt = Prompt({
 });
 
 export const metadata: Metadata = {
-  title: 'Pizza House — สั่งพิซซ่าออนไลน์',
+  title: 'Pizza khaoyai — สั่งพิซซ่าออนไลน์',
   description: 'พิซซ่าอบร้อน แป้งนุ่ม แป้งกรอบ สั่งง่าย อัปเดตสถานะแบบเรียลไทม์',
+  icons: {
+    icon: '/logo.jpg',
+    apple: '/logo.jpg',
+  },
 };
 
 export default function RootLayout({

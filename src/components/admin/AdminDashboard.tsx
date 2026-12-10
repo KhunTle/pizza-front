@@ -5,15 +5,14 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Bell,
   BellOff,
-  ChefHat,
   ExternalLink,
-  Lock,
   LogOut,
   Pencil,
   Plus,
   Power,
   Trash2,
   UtensilsCrossed,
+  Volume2,
 } from 'lucide-react';
 import {
   adminLogin,
@@ -53,7 +52,8 @@ const STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
 export function AdminDashboard() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [pin, setPin] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
@@ -148,9 +148,10 @@ export function AdminDashboard() {
     setLoginError(null);
     setLoggingIn(true);
     try {
-      await adminLogin(pin);
+      await adminLogin(username.trim(), password);
       setAuthenticated(true);
-      setPin('');
+      setUsername('');
+      setPassword('');
     } catch (err) {
       setLoginError(
         err instanceof Error ? err.message : 'เข้าสู่ระบบไม่สำเร็จ',
@@ -201,23 +202,36 @@ export function AdminDashboard() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#fffbf7] px-4">
         <div className="w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-7 shadow-sm">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
-            <Lock className="h-6 w-6" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.jpg"
+            alt="Pizza Khaoyai"
+            className="mx-auto h-20 w-20 rounded-full object-cover shadow-sm ring-2 ring-orange-100"
+          />
           <h1 className="mt-4 text-center text-xl font-bold text-stone-900">
             เข้าสู่ระบบเจ้าของร้าน
           </h1>
           <p className="mt-1 text-center text-xs text-stone-500">
-            กรอกรหัสผ่านร้าน (ADMIN_PIN) เพื่อจัดการออเดอร์และเมนู
+            กรอกชื่อผู้ใช้และรหัสผ่านแอดมินเพื่อจัดการออเดอร์และเมนู
           </p>
 
           <form onSubmit={handleLogin} className="mt-5 space-y-3">
             <input
+              type="text"
+              required
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="ชื่อผู้ใช้ (Username)"
+              className="w-full rounded-xl border border-stone-200 px-4 py-3 text-sm outline-none focus:border-orange-500"
+            />
+            <input
               type="password"
               required
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              placeholder="รหัสผ่านร้าน"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="รหัสผ่าน"
               className="w-full rounded-xl border border-stone-200 px-4 py-3 text-sm outline-none focus:border-orange-500"
             />
             {loginError && (
@@ -258,12 +272,15 @@ export function AdminDashboard() {
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-600 text-white">
-              <ChefHat className="h-5 w-5" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.jpg"
+              alt="Pizza Khaoyai"
+              className="h-10 w-10 rounded-full object-cover shadow-sm ring-1 ring-orange-200"
+            />
             <div>
               <h1 className="text-base font-bold text-stone-900">
-                หลังบ้านร้านพิซซ่า
+                หลังบ้าน Pizza khaoyai
               </h1>
               <p className="text-xs text-stone-500">
                 แจ้งเตือนออเดอร์แบบเรียลไทม์
@@ -299,6 +316,16 @@ export function AdminDashboard() {
               <span className="hidden sm:inline">
                 {soundEnabled ? 'เสียงเตือน: เปิด' : 'เสียงเตือน: ปิด'}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => playOrderAlertSound()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100 cursor-pointer"
+              title="ทดสอบเสียงแจ้งเตือน"
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">ทดสอบเสียง</span>
             </button>
 
             <Link

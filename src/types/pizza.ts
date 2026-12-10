@@ -65,6 +65,20 @@ export interface Order {
   updatedAt: string;
 }
 
+export interface CustomerUser {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  defaultAddress: string | null;
+  role: 'CUSTOMER' | 'ADMIN';
+}
+
+export interface CustomerAuthResponse {
+  authenticated: boolean;
+  user: CustomerUser | null;
+}
+
 export interface AdminOrdersResponse {
   summary: {
     todayOrders: number;
