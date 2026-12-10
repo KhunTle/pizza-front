@@ -90,13 +90,22 @@ export function OrderTrackingClient({ orderCode }: { orderCode: string }) {
   return (
     <div className="min-h-screen bg-[#fffbf7] px-4 py-8">
       <div className="mx-auto max-w-xl space-y-5">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-orange-600"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          กลับไปหน้าเมนูพิซซ่า
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-orange-600"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            กลับไปหน้าเมนูพิซซ่า
+          </Link>
+
+          <Link
+            href="/my-orders"
+            className="text-sm font-semibold text-orange-600 hover:underline"
+          >
+            ประวัติการสั่งซื้อทั้งหมด →
+          </Link>
+        </div>
 
         {loading ? (
           <div className="h-64 animate-pulse rounded-3xl bg-stone-200/70" />

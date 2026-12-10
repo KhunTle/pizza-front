@@ -102,6 +102,7 @@ export const fetchPizzas = () => apiRequest<Pizza[]>('/pizzas');
 export const fetchShopStatus = () => apiRequest<ShopSetting>('/shop/status');
 export const fetchOrderByCode = (orderCode: string) =>
   apiRequest<Order>(`/orders/${encodeURIComponent(orderCode)}`);
+export const fetchMyOrders = () => apiRequest<Order[]>('/orders/my');
 
 export const createOrder = (payload: {
   customerName: string;

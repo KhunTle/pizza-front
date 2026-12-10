@@ -9,6 +9,7 @@ import {
   MapPin,
   Minus,
   Plus,
+  ReceiptText,
   Search,
   ShoppingBag,
   Store,
@@ -532,7 +533,14 @@ export function PizzaStorefront() {
             {authLoaded &&
               (currentUser ? (
                 <div className="flex items-center gap-2">
-                  <div className="hidden items-center gap-1.5 rounded-xl bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-800 sm:flex">
+                  <Link
+                    href="/my-orders"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+                  >
+                    <ReceiptText className="h-3.5 w-3.5" />
+                    <span>ออเดอร์ของฉัน</span>
+                  </Link>
+                  <div className="hidden items-center gap-1.5 rounded-xl bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-700 md:flex">
                     <UserIcon className="h-3.5 w-3.5" />
                     <span className="max-w-[120px] truncate">
                       {currentUser.name}
@@ -545,7 +553,7 @@ export function PizzaStorefront() {
                     className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
                   >
                     <LogOut className="h-3.5 w-3.5" />
-                    ออกจากระบบ
+                    <span className="hidden sm:inline">ออกจากระบบ</span>
                   </button>
                 </div>
               ) : (
