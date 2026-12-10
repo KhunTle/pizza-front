@@ -8,7 +8,19 @@ export function getSocket(): Socket {
     socketInstance = io(ASSET_ORIGIN, {
       withCredentials: true,
       transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
     });
   }
   return socketInstance;
+}
+
+export function reconnectSocket(): Socket {
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.disconnect();
+  }
+  socket.connect();
+  return socket;
 }

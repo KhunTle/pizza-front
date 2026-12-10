@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bell,
   BellOff,
@@ -27,8 +27,8 @@ import {
   updateOrderStatus,
   updateShopStatus,
 } from '@/lib/api';
-import { getSocket } from '@/lib/socket';
-import { playOrderAlertSound } from '@/lib/sound';
+import { reconnectSocket } from '@/lib/socket';
+import { playOrderAlertSound, unlockOrderAlertAudio } from '@/lib/sound';
 import {
   type AdminOrdersResponse,
   CRUST_LABELS,
@@ -59,7 +59,15 @@ export function AdminDashboard() {
 
   const [activeTab, setActiveTab] = useState<'orders' | 'menu'>('orders');
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [newOrderToast, setNewOrderToast] = useState<string | null>(null);
+  const soundEnabledRef = useRef(true);
+  const knownOrderIdsRef = useRef<Set<string>>(new Set());
+  const hasLoadedInitialOrdersRef = useRef(false);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   const [ordersData, setOrdersData] = useState<AdminOrdersResponse>({
     summary: { todayOrders: 0, todayRevenue: 0, pendingCount: 0 },
@@ -77,16 +85,54 @@ export function AdminDashboard() {
   const [menuModalOpen, setMenuModalOpen] = useState(false);
   const [editingPizza, setEditingPizza] = useState<Pizza | null>(null);
 
+  const triggerNewOrderAlert = useCallback((order: Order) => {
+    if (knownOrderIdsRef.current.has(order.id)) return;
+    knownOrderIdsRef.current.add(order.id);
+
+    if (soundEnabledRef.current) {
+      playOrderAlertSound();
+    }
+    setNewOrderToast(
+      `มีออเดอร์ใหม่! ${order.orderCode} (${order.customerName}) • ฿${order.totalPrice}`,
+    );
+    window.setTimeout(() => setNewOrderToast(null), 7000);
+  }, []);
+
+  const syncOrders = useCallback(
+    async (notifyNew: boolean) => {
+      const oData = await fetchAdminOrders();
+      if (notifyNew && hasLoadedInitialOrdersRef.current) {
+        const freshPending = oData.orders.find(
+          (o) => !knownOrderIdsRef.current.has(o.id) && o.status === 'PENDING',
+        );
+        for (const o of oData.orders) {
+          if (o.id !== freshPending?.id) {
+            knownOrderIdsRef.current.add(o.id);
+          }
+        }
+        if (freshPending) {
+          triggerNewOrderAlert(freshPending);
+        }
+      } else {
+        for (const o of oData.orders) {
+          knownOrderIdsRef.current.add(o.id);
+        }
+        hasLoadedInitialOrdersRef.current = true;
+      }
+      setOrdersData(oData);
+    },
+    [triggerNewOrderAlert],
+  );
+
   const loadAllAdminData = useCallback(async () => {
-    const [oData, pData, sData] = await Promise.all([
-      fetchAdminOrders(),
+    const [, pData, sData] = await Promise.all([
+      syncOrders(false),
       fetchPizzas(),
       fetchShopStatus(),
     ]);
-    setOrdersData(oData);
     setPizzas(pData);
     setShop(sData);
-  }, []);
+  }, [syncOrders]);
 
   useEffect(() => {
     checkAdminMe()
@@ -104,22 +150,39 @@ export function AdminDashboard() {
 
     void loadAllAdminData();
 
-    const socket = getSocket();
-    socket.emit('join:admin');
+    // Unlock mobile audio on first touch/click anywhere in admin page
+    const handleUserGesture = () => unlockOrderAlertAudio();
+    window.addEventListener('pointerdown', handleUserGesture, { once: true });
+
+    // Reconnect socket so handshake sends the latest pizza_admin_session cookie
+    const socket = reconnectSocket();
+
+    const joinAdminRoom = () => {
+      socket.emit(
+        'join:admin',
+        {},
+        (ack?: { joined?: boolean; error?: string }) => {
+          setRealtimeConnected(Boolean(ack?.joined));
+        },
+      );
+    };
+
+    const onConnect = () => {
+      joinAdminRoom();
+      void syncOrders(true).catch(() => {});
+    };
+
+    const onDisconnect = () => {
+      setRealtimeConnected(false);
+    };
 
     const onOrderCreated = (order: Order) => {
-      if (soundEnabled) {
-        playOrderAlertSound();
-      }
-      setNewOrderToast(
-        `มีออเดอร์ใหม่! ${order.orderCode} (${order.customerName}) • ฿${order.totalPrice}`,
-      );
-      setTimeout(() => setNewOrderToast(null), 7000);
-      void fetchAdminOrders().then(setOrdersData).catch(() => {});
+      triggerNewOrderAlert(order);
+      void syncOrders(false).catch(() => {});
     };
 
     const onOrderStatusUpdated = () => {
-      void fetchAdminOrders().then(setOrdersData).catch(() => {});
+      void syncOrders(false).catch(() => {});
     };
 
     const onMenuUpdated = () => {
@@ -130,21 +193,50 @@ export function AdminDashboard() {
       setShop(updated);
     };
 
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
     socket.on('order:created', onOrderCreated);
     socket.on('order:status_updated', onOrderStatusUpdated);
     socket.on('menu:updated', onMenuUpdated);
     socket.on('shop:status_updated', onShopUpdated);
 
+    if (socket.connected) {
+      joinAdminRoom();
+    }
+
+    // Safety-net polling every 10s + on tab wake-up (handles mobile sleep/reconnect)
+    const pollInterval = window.setInterval(() => {
+      void syncOrders(true).catch(() => {});
+    }, 10000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (!socket.connected) {
+          socket.connect();
+        } else {
+          joinAdminRoom();
+        }
+        void syncOrders(true).catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
+      window.removeEventListener('pointerdown', handleUserGesture);
+      window.clearInterval(pollInterval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
       socket.off('order:created', onOrderCreated);
       socket.off('order:status_updated', onOrderStatusUpdated);
       socket.off('menu:updated', onMenuUpdated);
       socket.off('shop:status_updated', onShopUpdated);
     };
-  }, [authenticated, soundEnabled, loadAllAdminData]);
+  }, [authenticated, loadAllAdminData, syncOrders, triggerNewOrderAlert]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    unlockOrderAlertAudio();
     setLoginError(null);
     setLoggingIn(true);
     try {
@@ -282,8 +374,17 @@ export function AdminDashboard() {
               <h1 className="text-base font-bold text-stone-900">
                 หลังบ้าน Pizza khaoyai
               </h1>
-              <p className="text-xs text-stone-500">
-                แจ้งเตือนออเดอร์แบบเรียลไทม์
+              <p className="flex items-center gap-1.5 text-xs text-stone-500">
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    realtimeConnected
+                      ? 'bg-emerald-500'
+                      : 'animate-pulse bg-amber-400'
+                  }`}
+                />
+                {realtimeConnected
+                  ? 'เชื่อมต่อสด • แจ้งเตือนอัตโนมัติ'
+                  : 'กำลังเชื่อมต่อ Real-time...'}
               </p>
             </div>
           </div>
@@ -320,7 +421,10 @@ export function AdminDashboard() {
 
             <button
               type="button"
-              onClick={() => playOrderAlertSound()}
+              onClick={() => {
+                unlockOrderAlertAudio();
+                playOrderAlertSound();
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100 cursor-pointer"
               title="ทดสอบเสียงแจ้งเตือน"
             >

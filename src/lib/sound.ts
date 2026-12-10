@@ -1,3 +1,62 @@
+let sharedAudioCtx: AudioContext | null = null;
+let sharedVoiceAudio: HTMLAudioElement | null = null;
+let audioUnlocked = false;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new AudioCtx();
+  }
+  return sharedAudioCtx;
+}
+
+function getVoiceAudio(): HTMLAudioElement | null {
+  if (typeof window === 'undefined') return null;
+  if (!sharedVoiceAudio) {
+    sharedVoiceAudio = new Audio('/sounds/order-alert.mp3');
+    sharedVoiceAudio.preload = 'auto';
+    sharedVoiceAudio.volume = 1;
+  }
+  return sharedVoiceAudio;
+}
+
+/**
+ * Call inside a real user gesture (click/tap) so iOS Safari and Android Chrome
+ * allow future WebSocket-triggered audio alerts to play automatically.
+ */
+export function unlockOrderAlertAudio() {
+  if (typeof window === 'undefined' || audioUnlocked) return;
+  try {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+
+    const audio = getVoiceAudio();
+    if (audio) {
+      audio.muted = true;
+      void audio
+        .play()
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = false;
+          audioUnlocked = true;
+        })
+        .catch(() => {
+          audio.muted = false;
+        });
+    }
+  } catch {
+    // ignore unlock failures
+  }
+}
+
 function speakFallbackThai(text: string) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
@@ -24,18 +83,18 @@ function speakFallbackThai(text: string) {
   }
 }
 
-let activeVoiceAudio: HTMLAudioElement | null = null;
-
 function playHumanVoiceAlert() {
   if (typeof window === 'undefined') return;
   try {
-    if (activeVoiceAudio) {
-      activeVoiceAudio.pause();
-      activeVoiceAudio.currentTime = 0;
+    const audio = getVoiceAudio();
+    if (!audio) {
+      speakFallbackThai('มีออเดอร์เข้าครับ');
+      return;
     }
-    const audio = new Audio('/sounds/order-alert.mp3');
+    audio.muted = false;
     audio.volume = 1;
-    activeVoiceAudio = audio;
+    audio.pause();
+    audio.currentTime = 0;
     void audio.play().catch(() => {
       speakFallbackThai('มีออเดอร์เข้าครับ');
     });
@@ -47,13 +106,8 @@ function playHumanVoiceAlert() {
 export function playOrderAlertSound() {
   if (typeof window === 'undefined') return;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
-
-    if (AudioCtx) {
-      const ctx = new AudioCtx();
+    const ctx = getAudioContext();
+    if (ctx) {
       if (ctx.state === 'suspended') {
         void ctx.resume();
       }
