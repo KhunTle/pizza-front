@@ -1,3 +1,45 @@
+# AGENTS.md — Frontend (Next.js)
+
+> **สำคัญ:** อ่าน [`../AGENTS.md`](../AGENTS.md) (Root) ควบคู่กับไฟล์นี้ก่อนเริ่มทำงานทุกครั้ง
+
+---
+
+## 1. กฎการทำงานฝั่ง Frontend
+
+1. **ห้ามแก้ข้าม Flow (Strict Scope Isolation)**
+   - แก้ไขเฉพาะหน้า (Page), คอมโพเนนต์, หรือ hook ที่เกี่ยวข้องกับ Flow ที่ได้รับมอบหมายเท่านั้น
+   - ห้ามแก้ไข Shared Component, Layout หลัก, หรือ Global Styles โดยไม่จำเป็น หากจำเป็นต้องแก้ต้องตรวจสอบก่อนว่าจะไม่ทำให้ Flow อื่นพัง
+2. **อ่านก่อนทำเสมอ**
+   - หากไม่รู้ว่าหน้าไหนเรียก API อะไร หรือใช้ State/Type จากที่ไหน ให้ตรวจสอบไฟล์ใน `src/` และ `AGENTS.md` ก่อนเสมอ ห้ามเดาโครงสร้าง API เองโดยไม่เช็กฝั่ง `backend/`
+3. **การสื่อสารกับ Backend**
+   - เรียก Backend ผ่าน `process.env.NEXT_PUBLIC_API_URL` (ค่าเริ่มต้น `http://localhost:4000` ใน `.env.local`) ห้าม hardcode URL ของเซิร์ฟเวอร์ลงในโค้ด
+   - แยกฟังก์ชันเรียก API ให้เป็นระเบียบ (เช่น ใน `src/lib/api/` หรือ `src/services/`) ไม่กระจาย `fetch` แบบซ้ำซ้อน
+
+---
+
+## 2. กฎความปลอดภัยฝั่ง Frontend (Frontend Security)
+
+1. **ห้ามใส่ข้อมูลลับในโค้ด Frontend:** ห้ามใส่ DB password, Secret key, หรือ Private API key ในโค้ดหรือตัวแปร `NEXT_PUBLIC_*` เด็ดขาด เพราะข้อมูลนี้ถูกส่งไปที่เบราว์เซอร์ของผู้ใช้
+2. **ห้ามใช้ Client เป็นตัวตัดสินราคา/สิทธิ์:** การคำนวณราคารวมในตะกร้าใช้เพื่อแสดงผล (UI) เท่านั้น ตอนกดสั่งซื้อให้ส่งเฉพาะ `id` และ `quantity` ไปให้ Backend คำนวณราคาจริง
+3. **ป้องกัน XSS:** หลีกเลี่ยงการใช้ `dangerouslySetInnerHTML` และไม่นำ input จากผู้ใช้มาแทรกเป็น HTML โดยตรง
+4. **การจัดการ Auth:** หากมีระบบ Login/Admin ให้ใช้ HttpOnly Cookie (หรือแนวทางที่ Backend กำหนดอย่างปลอดภัย) และไม่เก็บข้อมูลละเอียดอ่อนไว้ใน `localStorage` โดยไม่จำเป็น
+5. **ตรวจสอบ Error Handling:** แสดงข้อความ Error ที่เป็นมิตรกับผู้ใช้ ไม่แสดง Stack Trace หรือข้อมูลโครงสร้างภายในของเซิร์ฟเวอร์บนหน้าจอ
+
+---
+
+## 3. โครงสร้างและบันทึก Flows ฝั่ง Frontend
+
+- `src/app/` — Next.js App Router pages & layouts
+- `.env.local` — ตั้งค่า `NEXT_PUBLIC_API_URL`
+
+### รายการ Flows (อัปเดตเมื่อสร้างแต่ละหน้า)
+- [ ] **Home / Menu Flow** (`/`) — แสดงรายการเมนูพิซซ่าจาก Backend
+- [ ] **Cart & Checkout Flow** (`/cart`, `/checkout`) — จัดการตะกร้าและส่งคำสั่งซื้อ
+- [ ] **Order Status Flow** (`/orders/[id]`) — ติดตามสถานะออเดอร์
+- [ ] **Admin Flow** (`/admin/*`) — จัดการเมนูและออเดอร์ (ต้องตรวจสอบสิทธิ์)
+
+---
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
